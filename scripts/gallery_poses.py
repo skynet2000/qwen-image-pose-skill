@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Updated for the qwen-image-pose-skill distribution.
 """Browse and sync the online pose reference atlas into this package.
 
 The POSE & CHARACTER Atlas (https://ai-pose-gallery.anhao.app) collects 288 pose
@@ -50,7 +51,7 @@ CATALOG_URLS = (
     "https://raw.githubusercontent.com/anhao/ai-pose-gallery-zh/main/data/pose-zh.json",
     f"{DEFAULT_BASE}/data/pose-zh.json",
 )
-USER_AGENT = "qwen21-nsfw-pose-skill/gallery_poses (+https://github.com/Arekejoker/qwen21-nsfw-pose-skill)"
+USER_AGENT = "qwen-image-pose-skill/gallery_poses (+https://github.com/skynet2000/qwen-image-pose-skill)"
 
 # Camera-angle aliases, so shell users can type ASCII instead of the Chinese labels.
 ANGLES = ("正面", "斜侧", "侧面", "俯视", "仰视")

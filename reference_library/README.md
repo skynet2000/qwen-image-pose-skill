@@ -1,5 +1,7 @@
 # 12 库角色参考（PoseWear 集成）
 
+> 新版适配 Qwen-Image 3.0 Pro。选图台复制的迁移命令包含 `--dry-run`，去掉后会上传参考图并可能计费。编辑支持 1–3 张输入图，姿势迁移使用姿势和人物两张图。
+
 本目录把 [PoseWear](https://posewear.pages.dev/)（MIT，`atuizz/posewear`）的 12 个素材库目录同步进本包，
 用于「人像 + 服装 + 姿势 + 场景/光影/道具」的角色配方。**目录随仓库分发，图片按需下载**，不把
 上游图片打包进 git。
@@ -28,12 +30,12 @@
 ## 本地选图台
 
 ```bash
-cd qwen21-nsfw-pose   # 或你的仓库路径
-python3 -m http.server 8787
+cd qwen-image-pose-skill   # 或你的仓库路径
+python3 qpose.py serve --port 8787
 ```
 
 打开 <http://localhost:8787/reference_library/web/>：12 库 tab、搜索/筛选、多视角预览、
-复制 ID / fetch / 路线③命令、参考配方托盘。默认直接显示图片，可一键隐藏。零构建、无后端、不上传。
+复制 ID / fetch / 3.0 Pro 迁移命令、参考配方托盘。默认直接显示图片，可一键隐藏。本地选图无需云端密钥。
 
 ## 用法
 

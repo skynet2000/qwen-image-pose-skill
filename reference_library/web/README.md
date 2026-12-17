@@ -1,15 +1,17 @@
 # 本地选图台（12 库）
 
+> 新版适配 Qwen-Image 3.0 Pro。选图台复制的迁移命令包含 `--dry-run`，去掉后会上传参考图并可能计费。编辑支持 1–3 张输入图，姿势迁移使用姿势和人物两张图。
+
 一个零构建的单页选图器，直接读取仓库里的 12 库目录，用来：
-挑参考图 → 看多视角/提示词 → 复制 ID、下载命令、路线③姿势命令 → 拼一个参考配方。
+挑参考图 → 看多视角/提示词 → 复制 ID、下载命令、3.0 Pro 迁移命令 → 拼一个参考配方。
 
 它不下载原图、不上传任何内容、不调用模型；缩略图直接从上游热链加载。
 
 ## 启动
 
 ```bash
-cd qwen21-nsfw-pose   # 或你的仓库路径
-python3 -m http.server 8787
+cd qwen-image-pose-skill   # 或你的仓库路径
+python3 qpose.py serve --port 8787
 ```
 
 浏览器打开：<http://localhost:8787/reference_library/web/>
@@ -24,7 +26,7 @@ python3 -m http.server 8787
 - 详情：多视角、`zh/en/ja` 描述、完整 ID
 - 一键复制：
   - `fetch` 命令（姿势走 `gallery_poses.py`，其余走 `reference_library.py`）
-  - 姿势的路线③ `--gallery-pose` 命令
+  - 姿势迁移的 `--gallery-pose` 命令
   - 提示词
 - 「加入配方」：最多 8 项，生成一段参考描述 + 批量下载命令；配方存在浏览器 localStorage
 

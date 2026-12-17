@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
-"""qpose — agent-first CLI for the Qwen pose / reference / generation framework.
+"""Modified for Qwen-Image 3.0 Pro and workbench fixes.
+
+qpose — agent-first CLI for the Qwen pose / reference / generation framework.
 
 Design goals
 ------------
@@ -28,8 +30,10 @@ import threading
 import webbrowser
 from datetime import datetime, timezone
 from pathlib import Path
-from urllib.parse import quote, urlsplit
+from urllib.parse import quote, unquote, urlsplit
 from urllib.request import urlopen
+
+from scripts import qwen_image
 
 ROOT = Path(__file__).resolve().parent
 SCRIPTS = ROOT / "scripts"
@@ -37,7 +41,7 @@ VIEWER_DIR = ROOT / "studio" / "pose3d"
 POSE_CATALOG = VIEWER_DIR / "catalog.json"
 # Package version — same value as the top CHANGELOG entry and the git tag.
 # Bump it in the release commit; scripts/validate_package.py enforces the match.
-VERSION = "1.4.0"
+VERSION = "2.0.0"
 DEFAULT_PORT = 8787
 WORKBENCH_STATE = VIEWER_DIR / "state.json"
 WORKBENCH_OUTPUT = ROOT / "outputs" / "workbench"
@@ -124,6 +128,7 @@ def delegate(command: str, script: str, argv: list[str], as_json: bool,
 CAPABILITIES = {
     "name": "qpose",
     "version": VERSION,
+    "model": qwen_image.MODEL,
     "description": "Agent-first CLI for Qwen pose / reference / generation workflows.",
     "contract": {
         "json_envelope": {"ok": True, "command": "<command>", "data": "<payload>"},
@@ -139,8 +144,8 @@ CAPABILITIES = {
         "version": {"usage": "qpose version [--json]"},
         "capabilities": {"usage": "qpose capabilities [--json]"},
         "doctor": {
-            "usage": "qpose doctor [--json]",
-            "description": "read-only environment self-check (ComfyUI, models, LoRAs, pose library)",
+            "usage": "qpose doctor [--local] [--json]",
+            "description": "Check cloud settings offline, or ComfyUI with --local",
         },
         "pose.list": {
             "usage": "qpose pose list [--query Q] [--limit N] [--json]",
@@ -176,15 +181,24 @@ CAPABILITIES = {
         },
         "ref.sync": {"usage": "qpose ref sync [--collection NAME]"},
         "generate.t2i": {
-            "usage": "qpose generate t2i --name N --prompt P --out PATH [--lora L] [--seed N] [--refine] [--json]",
-            "route": "①",
+            "usage": "qpose generate t2i --prompt P --out FILE.png [--size WxH] [--dry-run] [--json]",
         },
         "generate.edit": {
-            "usage": "qpose generate edit --input IMG --name N --prompt P --out PATH [--refine] [--json]",
-            "route": "②",
+            "usage": "qpose generate edit --input IMG [IMG IMG] --prompt P --out FILE.png [--dry-run] [--json]",
         },
         "generate.transfer": {
-            "usage": "qpose generate transfer --char IMG (--pose-ref IMG | --gallery-pose ID) --out PATH [--json]",
+            "usage": "qpose generate transfer --char IMG (--pose-ref IMG | --gallery-pose ID) --out FILE.png [--prompt P] [--dry-run] [--json]",
+        },
+        "local.t2i": {
+            "usage": "qpose local t2i --name N --prompt P --out PATH [--lora L] [--seed N] [--refine] [--json]",
+            "route": "①",
+        },
+        "local.edit": {
+            "usage": "qpose local edit --input IMG --name N --prompt P --out PATH [--refine] [--json]",
+            "route": "②",
+        },
+        "local.transfer": {
+            "usage": "qpose local transfer --char IMG (--pose-ref IMG | --gallery-pose ID) --out PATH [--json]",
             "route": "③",
         },
         "serve": {
@@ -204,6 +218,8 @@ CAPABILITIES = {
         "state_keys": ["pose", "poseImage", "character", "outfit", "scene", "seed", "prompt", "result"],
     },
     "environment": {
+        "DASHSCOPE_WORKSPACE_ID": "Beijing Model Studio workspace ID",
+        "DASHSCOPE_API_KEY": "Beijing Model Studio API key",
         "COMFYUI_URL": "default http://127.0.0.1:8188",
         "COMFYUI_INPUT": "ComfyUI input dir",
         "COMFYUI_OUTPUT": "ComfyUI output dir",
@@ -262,14 +278,14 @@ def cmd_pose_show(args) -> int:
     if item is None:
         return fail("pose.show", f"pose not found: {args.id}", args.json,
                     hint="run `qpose pose list` to see ids")
-    pose_path = (VIEWER_DIR / item["json"]).resolve()
+    pose_path = (VIEWER_DIR / unquote(item["json"])).resolve()
     pose = json.loads(pose_path.read_text(encoding="utf-8"))
     data = {
         "id": item["id"],
         "name": item["name"],
         "category": item["category"],
         "json": str(pose_path),
-        "preview": str((VIEWER_DIR / item["preview"]).resolve()) if item.get("preview") else None,
+        "preview": str((VIEWER_DIR / unquote(item["preview"])).resolve()) if item.get("preview") else None,
         "bones": len(pose.get("bones") or {}),
         "prompt": pose.get("prompt") or "",
         "schema_version": pose.get("schema_version"),
@@ -419,6 +435,27 @@ def cmd_ref(args) -> int:
 # generation
 # ---------------------------------------------------------------------------
 
+def cmd_doctor(args) -> int:
+    if args.local:
+        return delegate("doctor", "doctor.py", [], args.json, json_passthrough=True)
+    try:
+        from PIL import Image
+        qwen_image.configuration()
+    except (ImportError, ValueError) as exc:
+        return fail("doctor", str(exc), args.json, "See install/setup.md")
+    data = {"model": qwen_image.MODEL, "region": "cn-beijing", "pillow": Image.__version__}
+    return emit("doctor", data, args.json, f"{qwen_image.MODEL}: configured (offline check)")
+
+
+def cmd_cloud(args) -> int:
+    command = f"generate.{args.gen_cmd}"
+    try:
+        data = qwen_image.generate(args)
+    except (ImportError, ValueError, OSError, RuntimeError) as exc:
+        return fail(command, str(exc), args.json, "See install/setup.md")
+    return emit(command, data, args.json, json.dumps(data, ensure_ascii=False))
+
+
 def _add_common_generate(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--name", required=True, help="run name / ComfyUI subfolder")
     parser.add_argument("--prompt", required=True)
@@ -463,7 +500,7 @@ def cmd_generate_t2i(args) -> int:
     if args.lora:
         argv += ["--lora", args.lora]
     _add_refine_flags(argv, args)
-    return delegate("generate.t2i", "qwen_pose_test.py", argv, args.json)
+    return delegate("local.t2i", "qwen_pose_test.py", argv, args.json)
 
 
 def cmd_generate_edit(args) -> int:
@@ -479,7 +516,7 @@ def cmd_generate_edit(args) -> int:
     if args.lora:
         argv += ["--lora", args.lora]
     _add_refine_flags(argv, args)
-    return delegate("generate.edit", "qwen_pose_test.py", argv, args.json)
+    return delegate("local.edit", "qwen_pose_test.py", argv, args.json)
 
 
 def cmd_generate_transfer(args) -> int:
@@ -500,7 +537,7 @@ def cmd_generate_transfer(args) -> int:
         argv += ["--prompt", args.prompt]
     if args.negative:
         argv += ["--negative", args.negative]
-    return delegate("generate.transfer", "run_pose_transfer.py", argv, args.json)
+    return delegate("local.transfer", "run_pose_transfer.py", argv, args.json)
 
 
 # ---------------------------------------------------------------------------
@@ -657,8 +694,6 @@ def _render_card(rows: list[dict], viewer_base: str) -> str:
 
 
 def _card_items(items: list[dict]) -> list[dict]:
-    from urllib.parse import unquote
-
     rows = []
     for item in items:
         preview = item.get("preview")
@@ -773,7 +808,7 @@ def _merge_workbench_state(patch: dict) -> dict:
                 state[key] = value if isinstance(value, dict) and value.get("id") else None
         if "seed" in patch:
             try:
-                state["seed"] = max(0, int(patch["seed"]))
+                state["seed"] = min(2147483647, max(0, int(patch["seed"])))
             except (TypeError, ValueError):
                 pass
         if "prompt" in patch:
@@ -801,18 +836,28 @@ def _save_pose_image(payload: dict) -> dict:
         raise ValueError("image too large")
     safe = re.sub(r"[^A-Za-z0-9._-]+", "-", pose_id).strip("-")[:80] or "pose"
     out = WORKBENCH_OUTPUT / f"pose-{safe}.png"
-    out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_bytes(raw)
-    relative = str(out.relative_to(ROOT))
     with STATE_LOCK:
         state = _read_workbench_state()
-        state["poseImage"] = relative
+        pose = state.get("pose") or {}
+        if pose.get("id") != pose_id or pose.get("source") != "bundled":
+            raise ValueError("Pose changed. Select the current 3D pose and capture again.")
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_bytes(raw)
+        state["poseImage"] = str(out.relative_to(ROOT))
         return _write_workbench_state_locked(state)
 
 
 class _WorkbenchHandler(http.server.SimpleHTTPRequestHandler):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, directory=str(ROOT), **kwargs)
+
+    def send_head(self):
+        # Keep .env, Git metadata and symlinks outside the repository private.
+        path = Path(self.translate_path(self.path)).resolve()
+        if not path.is_relative_to(ROOT) or any(p.startswith(".") for p in path.relative_to(ROOT).parts):
+            self.send_error(404)
+            return None
+        return super().send_head()
 
     def _json(self, payload: dict, status: int = 200) -> None:
         body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
@@ -908,8 +953,8 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_doctor = sub.add_parser("doctor", help="read-only environment self-check")
     p_doctor.add_argument("--json", action="store_true")
-    p_doctor.set_defaults(func=lambda a: delegate("doctor", "doctor.py", [], a.json,
-                                                  json_passthrough=True))
+    p_doctor.add_argument("--local", action="store_true", help="check ComfyUI 2.1")
+    p_doctor.set_defaults(func=cmd_doctor)
 
     # pose
     p_pose = sub.add_parser("pose", help="bundled VNCCS 3D poses")
@@ -1006,7 +1051,29 @@ def build_parser() -> argparse.ArgumentParser:
     p_r_sync.set_defaults(func=cmd_ref)
 
     # generate
-    p_gen = sub.add_parser("generate", help="run a generation route")
+    cloud = sub.add_parser("generate", help="Qwen-Image 3.0 Pro (uploads inputs to Model Studio)")
+    routes = cloud.add_subparsers(dest="gen_cmd", required=True)
+    for route in ("t2i", "edit", "transfer"):
+        p = routes.add_parser(route, description="Cloud generation uploads inputs and may incur charges.")
+        p.set_defaults(func=cmd_cloud)
+        p.add_argument("--out", required=True, help="output PNG path")
+        p.add_argument("--size", default="auto", help="auto or WIDTHxHEIGHT")
+        p.add_argument("--seed", type=int, default=424242)
+        p.add_argument("--negative", default="")
+        p.add_argument("--dry-run", action="store_true", help="offline validation only")
+        p.add_argument("--json", action="store_true")
+        if route == "transfer":
+            p.add_argument("--char", required=True, type=Path)
+            pose = p.add_mutually_exclusive_group(required=True)
+            pose.add_argument("--pose-ref", type=Path)
+            pose.add_argument("--gallery-pose")
+            p.add_argument("--prompt", default=qwen_image.TRANSFER, help="image 1 pose, image 2 character")
+        else:
+            p.add_argument("--prompt", required=True)
+            if route == "edit":
+                p.add_argument("--input", nargs="+", required=True, type=Path, help="1 to 3 images in order")
+
+    p_gen = sub.add_parser("local", help="local ComfyUI / Qwen-Image 2.1 compatibility")
     gen_sub = p_gen.add_subparsers(dest="gen_cmd", required=True)
 
     p_t2i = gen_sub.add_parser("t2i", help="route ①: text to image + NSFW LoRA")

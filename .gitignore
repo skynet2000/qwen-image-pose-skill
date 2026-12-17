@@ -17,3 +17,8 @@ studio/pose3d/card.html
 
 # workbench runtime state
 studio/pose3d/state.json
+
+# Local environment for the 3.0 Pro adapter
+.venv/
+.env
+.env.*

@@ -6,7 +6,7 @@
 | | 本目录 `gallery_poses/` | `local_user_poses/` |
 | --- | --- | --- |
 | 内容 | 1,439 张白模姿势参考图（288 组多角度）+ 可选深度图 | 55 个 VNCCS 骨骼旋转 JSON + 预览 |
-| 用途 | 查姿势、看多角度、给接受参考图的模型当姿势/构图参考 | 路线③④的精确 3D 人偶姿势 |
+| 用途 | 查姿势、看多角度、给接受参考图的模型当姿势/构图参考 | 在工作台生成 3D 姿势参考图 |
 | 进入 ComfyUI | 否（按需下载到本地缓存） | 是（安装时拷入 `PoseLibrary/local_user_poses/`） |
 | 体积 | 每张约 0.5 MB；全部约 740 MB，按需下载 | 约 2 MB |
 
@@ -39,16 +39,13 @@ python3 scripts/gallery_poses.py sync
 `--angle` 接受中文视角或缩写：`front`=正面、`diag`=斜侧、`side`=侧面、`high`=俯视、`low`=仰视。
 `--dest` 可改缓存目录，`--base-url` 可换镜像站，`--dry-run` 只估算不下载。
 
-## 和路线③的关系（2026-12-02 实测）
+## 在 Qwen-Image 3.0 Pro 中使用
 
-把 `full_sexy_P001_front`（白模线稿）作为 `run_pose_transfer.py --pose-ref`，姿势能跟对，
-但**人物衣服会被参考图里的裸体素体带掉**（同一条命令换成 VNCCS 人偶渲染则保服装）。
-`--gallery-pose` 的默认提示词已明确要求“保留原有整套服装、不脱任何衣物”，实测 T 恤 + 牛仔裤
-可以保住；复杂/宽松服装把具体衣物写进 `--prompt` 更稳。所以：
+```bash
+python3 qpose.py generate transfer --char references/src_standing.png --gallery-pose upper80v2_P001_front --out outputs/heart.png --dry-run
+```
 
-- 要**保服装**的换姿势：仍用路线③的 VNCCS `doll_*.png` / 路线④；
-- 想要**裸体/素体姿态**或只借姿势构图：可以用这里的白模图；
-- 图库的深度图适合接 ControlNet Depth 一类的工作流（本包默认工作流不含 ControlNet）。
+离线检查只核对图库 ID 和本地人物图。去掉 `--dry-run` 后将按需下载姿势原图并发送两张图到百炼，可能计费。默认提示词让模型仅参考图 1 的姿势，保留图 2 的人物与服装。也可用[工作台](../../studio/README.md)截图替换图库原图。
 
 ## 其他 10 个参考库
 

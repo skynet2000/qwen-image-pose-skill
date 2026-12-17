@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Environment self-check for the qwen21-nsfw-pose package.
+# Updated for the qwen-image-pose-skill distribution.
+"""Environment self-check for the qwen-image-pose-skill package.
 
 Read-only by design: every check either inspects this package's own files or
 sends a GET request to the local ComfyUI HTTP API. It never writes files,
@@ -248,7 +249,7 @@ def run(json_out: bool) -> int:
     if json_out:
         print(json.dumps({"ok": not r.failed, "checks": r.rows}, indent=2, ensure_ascii=False))
     else:
-        print(f"qwen21-nsfw-pose doctor — {PKG_DIR}")
+        print(f"qwen-image-pose-skill doctor — {PKG_DIR}")
         print(f"ComfyUI: {COMFY_URL}\n")
         for row in r.rows:
             line = f"[{row['level']:4}] {row['text']}"

@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Updated for the qwen-image-pose-skill distribution.
 """Browse and sync the 12-collection character reference library.
 
 The catalogs come from the MIT-licensed PoseWear project
@@ -54,7 +55,7 @@ POSE_DEPTH_DIR = ROOT / "pose_library" / "gallery_poses" / "depth"
 
 SITE = "https://posewear.pages.dev"
 ASSET_HOST = "https://pwimg.0vo.pro/"
-USER_AGENT = "qwen21-nsfw-pose-skill/reference_library (+https://github.com/Arekejoker/qwen21-nsfw-pose-skill)"
+USER_AGENT = "qwen-image-pose-skill/reference_library (+https://github.com/skynet2000/qwen-image-pose-skill)"
 
 VARIANTS = ("original", "thumb")
 # Only `o` (original) and `t` (thumb) exist on the current asset host; `i`/`m`

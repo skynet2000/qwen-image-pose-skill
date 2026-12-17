@@ -1,3 +1,4 @@
+// Updated for Qwen-Image 3.0 Pro and pose selection sync.
 import { PoseViewerCore } from './pose_studio/core.js';
 
 const $ = (selector) => document.querySelector(selector);
@@ -143,7 +144,7 @@ viewer.updateLights([
   { type: 'directional', color: '#ffffff', intensity: 1.5, x: 3, y: 5, z: 4 },
   { type: 'directional', color: '#ffffff', intensity: 0.55, x: -4, y: 1.5, z: -3 },
 ]);
-loadingEl.classList.add('hidden');
+loadingEl.hidden = true;
 statusEl.textContent = '';
 
 if (window.matchMedia('(pointer: coarse)').matches) {
@@ -256,7 +257,7 @@ function renderState() {
     resultSlot.className = 'slot-empty';
     resultSlot.textContent = '还没有生成';
   }
-  captureBtn.disabled = !activeItem || !state || state.pose?.source === 'gallery';
+  captureBtn.disabled = !activeItem || state?.pose?.source !== 'bundled' || state.pose.id !== activeItem.id;
 }
 
 async function refreshState({ adopt = true } = {}) {
@@ -312,12 +313,13 @@ function selectionText() {
     ? `${value.title || value.name || value.id} (${value.collection || 'ref'}/${value.id})`
     : '未选择';
   return [
-    '用工作台当前选择生成：',
+    '使用 Qwen-Image 3.0 Pro，先核对参考图及云端调用授权。',
     `姿势: ${pose}`,
     `姿势参考图: ${state.poseImage || '未生成'}`,
     `角色: ${ref(state.character)}`,
     `服装: ${ref(state.outfit)}`,
     `场景: ${ref(state.scene)}`,
+    `提示词: ${state.prompt || "使用默认姿势迁移提示词"}`,
     `seed: ${state.seed ?? 424242}`,
     `结果: ${state.result || '未生成'}`,
   ].join('\n');
@@ -331,6 +333,9 @@ async function loadPose(item, button, { fromState = false, sync = true } = {}) {
       activeButton?.classList.remove('active');
       button.classList.add('active');
       activeButton = button;
+    }
+    if (!fromState && sync && (workbenchState?.pose?.source !== 'bundled' || workbenchState.pose.id !== item.id)) {
+      await postState({ pose: { id: item.id, name: item.name, source: 'bundled' } });
     }
     return;
   }
@@ -435,7 +440,7 @@ captureBtn.addEventListener('click', async () => {
   } catch (error) {
     setSyncStatus(`参考图失败：${error.message}`);
   } finally {
-    captureBtn.disabled = !activeItem || !workbenchState || workbenchState.pose?.source === 'gallery';
+    renderState();
   }
 });
 

@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Updated for the qwen-image-pose-skill distribution.
 """Offline integrity checks for the shareable Qwen-Image pose package."""
 from __future__ import annotations
 
@@ -132,7 +133,7 @@ for filename, expected in reference_catalogs.items():
 check(reference_total == sum(reference_catalogs.values()),
       f"reference catalogs total {reference_total}, expected {sum(reference_catalogs.values())}")
 
-readmes = [ROOT / "README.md", ROOT / "README.en.md"]
+readmes = [ROOT / name for name in ("README.md", "README.en.md", "LOCAL.md", "LOCAL.en.md")]
 image_paths: list[str] = []
 for readme in readmes:
     check(readme.is_file(), f"missing {readme.name}")
@@ -152,6 +153,9 @@ for relative in (
     "LICENSE",
     "SKILL.md",
     "install/setup.md",
+    "install/local.md",
+    "LOCAL-RECIPES.md",
+    "scripts/qwen_image.py",
     "references/src_standing.png",
     "downloads/samples/phase5_meta.json",
     "reference_library/web/index.html",
@@ -210,8 +214,8 @@ if skill_path.is_file():
             else:
                 check(isinstance(front, dict), "SKILL.md frontmatter is not a mapping")
                 if isinstance(front, dict):
-                    check(front.get("name") == "qwen21-nsfw-pose",
-                          "SKILL.md frontmatter name must be qwen21-nsfw-pose")
+                    check(front.get("name") == "qwen-image-pose-skill",
+                          "SKILL.md frontmatter name must be qwen-image-pose-skill")
                     description = front.get("description")
                     check(isinstance(description, str) and bool(description.strip()),
                           "SKILL.md description must be a non-empty string")

@@ -4,6 +4,16 @@ Notable changes to this package. Format follows [Keep a Changelog](https://keepa
 versions are git tags. The package ships as a skill, not a library, so versions mark
 documented, reproducible states of the scripts + docs rather than an API contract.
 
+## [2.0.0] — 2026-12-17
+
+First skynet2000 release, adapted from Arekejoker v1.4.0 (836b8a1).
+
+- `generate` now uses Qwen-Image 3.0 Pro in Beijing. Inputs leave the device and may incur charges. Use `--dry-run` for offline validation.
+- **Migration** — change existing ComfyUI calls from `qpose generate` to `qpose local` and use `qpose doctor --local`. The original scripts and 2.1 workflow files remain available.
+- Added text-to-image, ordered editing with up to three references, two-image pose transfer, and offline request/response tests.
+- Blocked access to hidden files and out-of-tree targets in the workbench static server.
+- Fixed URL-encoded pose filenames, late captures overwriting a different pose, and restoring a bundled pose after a gallery selection.
+
 ## [1.4.0] — 2026-12-15
 
 ### Added
