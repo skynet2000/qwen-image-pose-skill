@@ -1,46 +1,231 @@
-# Qwen Image Pose Skill
+# qwen-image-pose-skill
 
-[![项目检查](https://github.com/skynet2000/qwen-image-pose-skill/actions/workflows/validate.yml/badge.svg)](https://github.com/skynet2000/qwen-image-pose-skill/actions/workflows/validate.yml) · [English](README.en.md) · [安装](install/setup.md) · [Agent 技能](SKILL.md) · [更新记录](CHANGELOG.md)
+[![Package checks](https://github.com/skynet2000/qwen-image-pose-skill/actions/workflows/validate.yml/badge.svg?branch=main)](https://github.com/skynet2000/qwen-image-pose-skill/actions/workflows/validate.yml)
 
-在本机 **ComfyUI + Qwen-Image 2.1** 上文生图、编辑图片或迁移姿势。默认使用你安装在本地的 [ChatR Labs Omni INT8 ConvRot](https://huggingface.co/chatrlabs/Qwen-Image-2.1-Uncensored-Omni-Quantized)。无需 API Key，生成失败时不会切换到云端。
+[English](README.en.md) | 中文 | [模型下载与安装](install/setup.md) | [Agent 技能](SKILL.md) | [更新记录](CHANGELOG.md)
 
-本项目改编自 [Arekejoker 的姿势工具](https://github.com/Arekejoker/qwen21-nsfw-pose-skill)。从 v2.0.0 升级后，`generate` 和 `doctor` 都使用本机 ComfyUI，旧命令 `local` 和 `doctor --local` 仍可用。
+**Qwen-Image 2.1 本地 NSFW / 姿势出图完整配方** — 作者级提示词结构 + NSFW LoRA + 136 个 VNCCS 3D 骨骼姿势 + 288 组 / 1,439 张在线姿势参考 + 12 库角色参考（5,703 条目录）+ VNCCS 人偶精确姿势控制。
 
-## 本地运行
+本版使用本机 ComfyUI 和 [ChatR Labs Qwen-Image 2.1 Omni INT8 ConvRot](https://huggingface.co/chatrlabs/Qwen-Image-2.1-Uncensored-Omni-Quantized)，无需 API Key。模型和素材就绪后可以离线推理。浏览在线缩略图、下载图库原图和同步目录需要联网。
 
-1. 安装 Python 3.10+ 和 ComfyUI。按[安装指南](install/setup.md)下载扩散模型、文本编码器和 VAE，共约 17.28 GB。姿势迁移还需要 VNCCS 姿势 LoRA。
-2. 启动 ComfyUI，默认地址为 `http://127.0.0.1:8188`。在仓库根目录运行自检，确认三个文件都能被识别。
-3. 执行需要的命令。图片和运行参数会保存到 `outputs/`。
+> [原项目](https://github.com/Arekejoker/qwen21-nsfw-pose-skill)使用 `qwen_image_2.1_int8_convrot` 底模，于 2026-10-12 验证了 Civitai 作者案例。下文保留原版演示、样图及实测记录。当前 Omni 权重已合并额外的适配器，尚未用它复测这些案例。
+
+- 适用：Claude Code / Codex / Cursor / OpenClaw（agent 技能）+ 人类手动使用
+- 内容：可跟跑的作者案例、强制配方、姿势大胆度阶梯（L0–L3）、完整依赖与安装指南
+
+**演示**（3D 人偶调姿势 → 一键生成 → 成品，Route ④）：
+
+<img src="references/demo_pose_studio.gif" width="100%" alt="演示：3D 人偶变形 → 实时生成 → 成品" />
+
+---
+
+## 效果展示
+
+### 本配方输出：同一海边场景的三级对照（L0 → L1 → L2）
+
+| L0 · 全着装，无 LoRA（提示词即全部） | L1 · 湿身泳装 + LoRA@1.0 | L2 · 极低机位 + 湿身蹲姿 + LoRA@1.0 |
+| --- | --- | --- |
+| <img src="references/pose_examples/01_seaside.png" width="290" /> | <img src="references/pose_examples/01b_seaside_lora.png" width="290" /> | <img src="references/pose_examples/06_l2_squat_lowangle.png" width="290" /> |
+
+三张图同场景递进：L0 只有提示词；L1 加 LoRA + 显式皮肤/水珠描写；L2 再加低机位与开合姿态。**LoRA 负责质感，提示词负责信息密度，机位负责大胆度。**
+
+### NSFW 效果（⚠️ 以下图片包含裸露内容）
+
+<details>
+<summary><picture><img src="references/author_samples_cover_cursor.gif?v=3" width="100%" alt="作者原图（NSFW）· 点击卡片展开" /></picture><br/><b>👇 点击上方卡片展开作者原图（含裸露内容 · 18+，再点收起）</b></summary>
+
+**作者原图**（Civitai showcase，本配方复刻的目标）：
+
+| 作者 · 淋浴（tawsLoRa） | 作者 · 按摩（tawsLoRa） | 作者 · 自拍（TheseAlpacas） |
+| --- | --- | --- |
+| <img src="downloads/samples/taws_v13_shower_author.jpg" width="300" /> | <img src="downloads/samples/taws_v13_massage_author.jpg" width="300" /> | <img src="downloads/samples/thesealpacas_v2_selfie_author.jpg" width="300" /> |
+
+</details>
+
+「快速开始」保留了上游复刻淋浴样图的命令。原版的构图对比与运行参数见 [phase5_meta.json](downloads/samples/phase5_meta.json)。
+
+### 3D 人偶精确姿势（Route ④，136 姿势库）
+
+默认人物图 `references/src_standing.png`；姿势 = 骨骼旋转 JSON（MakeHuman 网格 + three.js 渲染），
+换姿势且保身份。姿势库来源：HuggingFace 4 个公开仓库（`Totemistyk/General_Poses`、
+`Totemistyk/Ballet_PoseStudio`、`MIUProject/VNCCS_PoseLibrary_Main`、
+`MIUProject/MySuperPoseRepo`）+ 55 个手工精选，共 **136 个**。
+
+### 在线姿势参考图库（288 组 / 1,439 张）
+
+[POSE & CHARACTER Atlas](https://ai-pose-gallery.anhao.app/) 收录 **288 组多角度人体姿势、共 1,439 张素体白模参考图**
+（每组最多 5 个视角：正面 / 斜侧 / 侧面 / 俯视 / 仰视，另配同视角深度图），以及 1,407 套服装和 1,499 张 CC0 人像。
+本包同步了它的姿势目录，可按名称 / 体系 / 分类 / 视角检索，并按需下载到 `pose_library/gallery_poses/`：
 
 ```bash
-python3 qpose.py doctor
+python3 scripts/gallery_poses.py stats                          # 288 组 / 1,439 张；本地已下载多少
+python3 scripts/gallery_poses.py list --query 跪 --angle 正面      # 先搜姿势
+python3 scripts/gallery_poses.py fetch --group full_sexy_P001 --depth
+python3 scripts/run_pose_transfer.py --char references/src_standing.png \
+  --gallery-pose full_sexy_P001_front --out outputs/pose_transfer.png
+```
+
+- **两套库的分工**：`gallery_poses/` 是图片参考（查姿势、多角度、给模型当参考）；`local_user_poses/` 是 VNCCS 骨骼 JSON（路线③④的精确 3D 姿势）。
+- 白模参考图是**裸体素体**：直接走路线③时姿势能跟对、但衣服容易被带掉；`--gallery-pose` 的默认提示词已明确要求保留原有服装（实测 T 恤 + 牛仔裤保住），个别情况把衣物写进 `--prompt`；想要裸体效果就自己传 `--prompt`（实测 2026-12-02）。
+- 图片**不随仓库分发**（每张约 0.5 MB，全量约 740 MB），`fetch` 时才下载；版权归原作者，仅限个人学习与非商业参考。
+
+### 12 库角色参考（PoseWear 集成）
+
+姿势之外，本包还同步了 [PoseWear](https://posewear.pages.dev/) 的 12 个素材库目录（MIT），
+覆盖人像、服装、动画服装、历代服饰、表情、发型、场景、光影、道具、家具；加姿势 / 深度共
+**5,703 条目录 / 8,820 个图片引用**。PoseWear 的姿势 / 深度与上面的图库是同一套（原图 SHA-256 一致），
+这里新增的是其余 10 个库。目录随仓库分发，图片按需下载：
+
+| 库 | 条目 | 典型用途 |
+| --- | ---: | --- |
+| 人像 `portrait` | 1,499 | 脸型 / 发型参考 |
+| 服装 `costume` / 动画 `anime` / 历代 `dynasty` | 1,407 / 1,760 / 57 | 穿搭、角色造型 |
+| 表情 `expression` / 发型 `hair` | 95 / 122 | 情绪、发色变体 |
+| 场景 `scene` / 光影 `light` | 64 / 50 | 背景、布光 |
+| 道具 `prop` / 家具 `furniture` | 32 / 41 | 手持物、陈设 |
+| 姿势 `pose` / 深度 `depth` | 288 / 288 | 与上面的姿势图库同一套 |
+
+```bash
+python3 scripts/reference_library.py collections        # 12 个库
+python3 scripts/reference_library.py list --collection costume --query 连衣裙
+python3 scripts/reference_library.py fetch --collection costume --id SPR-0001
+python3 scripts/reference_library.py fetch --collection scene --id E001 --variant thumb
+```
+
+- 姿势 / 深度仍复用 `pose_library/gallery_poses/` 的缓存；其余 10 个库缓存在 `reference_library/cache/`（git 忽略）。
+- 默认下原图（生成用，约 0.1–2 MB/张）；`--variant thumb` 只下缩略图（约 3–12 KB/张）。
+- **本地选图台（可选）**：在仓库根目录 `python3 qpose.py serve --port 8787`，打开 `http://localhost:8787/reference_library/web/`；12 库筛选、多视角、「用作角色/服装/场景」写入工作台、复制命令和配方托盘，零构建。
+- **3D 姿势工作台（可选）**：`http://localhost:8787/studio/pose3d/`；55 个 VNCCS 姿势可 3D 旋转、缩放、搜索；右侧面板显示当前角色/服装/场景/结果，可一键生成姿势参考图。状态写入 `studio/pose3d/state.json`，任何 agent 或工具都能读取（`GET /api/state`）。
+- **本地姿势查询**支持带空格的名称，例如 `python3 qpose.py pose show "Boxing Stance" --json`。切换姿势后请重新截图，路线③的 `--pose-ref` 使用状态文件里最新的 `poseImage` 路径。
+- **统一 CLI（`qpose`）**：`python3 qpose.py capabilities --json` 列出全部命令；查询/生成/card 命令支持 `--json`（`serve`、`gallery sync`、`ref sync` 为纯文本）；`qpose serve` 同时提供工作台状态 API、3D 工作台和选图台；`qpose card` 生成可内联到 agent 侧栏的 2D 姿势选择卡片。
+- 授权按库区分：姿势 / 服装 © ギア（非商业），人像 CC0，发型 CharaDB，表情 WaveSpeed / ICT，场景等 CC0；详见 `reference_library/README.md`。
+
+---
+
+## 快速开始（作者案例跟跑）
+
+按 [install/setup.md](install/setup.md) 安装 Python 3.10+、ComfyUI 和三个模型文件，用 [SHA256SUMS](install/SHA256SUMS) 校验下载。启动本机 ComfyUI（默认 `http://127.0.0.1:8188`）后，在仓库根目录执行只读自检。
+
+```bash
+python3 scripts/doctor.py
+```
+
+它逐项检查 ComfyUI 连通性、底模/LoRA、VNCCS 节点、姿势库、浏览器后端，并给出缺失项的修复指引。
+
+**先试跑本地模型**
+
+确认三个模型文件都能被识别后，可以直接试文生图和编辑，无需额外 LoRA。以下命令分别写入 `outputs/gym.png` 和 `outputs/edit.png`。
+
+```bash
 python3 qpose.py generate t2i --name gym --prompt "清晨的拳击馆，窗边一双红色拳套，柔和侧光" --out outputs/gym.png
 python3 qpose.py generate edit --name edit --input references/src_standing.png --prompt "把背景换成明亮的训练室，保留人物和衣着" --out outputs/edit.png
 ```
 
-## 用参考图控制姿势
+**跟跑原作者案例**
 
-<img src="pose_library/local_user_poses/Uncategorized/Boxing Stance.webp" width="170" alt="内置拳击姿势预览" />
-
-上图为内置的拳击姿势预览。启动工作台，选择 Boxing Stance，调整视角，点击「生成姿势参考图」。
+先按安装指南第 2 节安装下方命令指定的 LoRA。上游记录的运行时间约为 5 分钟。
 
 ```bash
-python3 qpose.py pose show "Boxing Stance" --json
-python3 qpose.py serve --port 8787
+python3 scripts/qwen_pose_test.py \
+  --mode t2i --name author_case_shower \
+  --prompt "$(cat prompts/taws_v13_shower.txt)" \
+  --seed 80964 \
+  --steps 50 --cfg 2.5 --sampler er_sde --scheduler beta \
+  --width 1152 --height 1728 \
+  --lora "qwen2_1-femaledVaginus-nsfw-v1_3-fine_L22-31.safetensors" \
+  --lora-strength 1.0 \
+  --out outputs/author_case/shower.png
 ```
 
-在另一个终端进入仓库根目录。下面的命令将姿势截图作为图 1，人物作为图 2。换姿势时，请使用 `studio/pose3d/state.json` 中 `poseImage` 的实际路径。
+对比对象：`downloads/samples/taws_v13_shower_author.jpg`。
+完整元数据（提示词/参数/seed/完整工作流）：`downloads/samples/phase5_meta.json`。
+
+### 硬件要求（参考）
+
+本版的三个模型文件合计约 17.28 GB（Omni INT8 扩散模型 7.26 GB、文本编码器 9.35 GB、VAE 0.68 GB），LoRA 另计。以下硬件建议和耗时沿用上游记录。
+
+- **最低**：NVIDIA 12GB 显存 + 32GB 内存——能跑，ComfyUI 会自动把部分模型卸载到内存，出图慢一些
+- **推荐**：24GB 显存（3090/4090 级）+ 32–64GB 内存——模型基本常驻，体验最顺
+- **8GB 显存**：建议用 GGUF 量化版（社区实测 12–16GB 显存可跑 Q4；8GB 靠 offload 会明显更慢）
+- 纯 CPU 不推荐（单张图耗时过长）
+- 硬盘预留 ~40GB；CPU 无特殊要求（现代 x86_64/ARM 均可）；Linux 最省事；Windows 可原生运行基础脚本（doctor / `--list-poses` / 媒体锁回退，社区贡献），完整流程仍建议 WSL2；Mac（Apple Silicon）见下方单独小节
+- 路线④额外需要一个可连接的桌面浏览器（Playwright/CDP，见 `install/setup.md`）
+
+上游案例图与实测数据来自统一内存设备（DGX Spark）：1024×1024、40 步约 32 秒/张，峰值增量约 7–10GB。
+
+### macOS（Apple Silicon）
+
+- 适用 M 系芯片（M1 及以上）；Intel Mac 不建议
+- **模型选择看统一内存**：≥32GB 直接用本仓库原版 int8 套件（ComfyUI + MPS）；16–32GB 建议改用 GGUF 量化版（搭配 ComfyUI-GGUF；社区实测 Q8 更快、Q4 更省内存）
+- **速度预期：分钟级/张**——社区报告：M5 Pro 48GB 跑 int8 约 144 秒/1024；M1 Max 64GB 约 7–10 分钟/张（加缓存优化节点如 Comfyui-Spectrum-Qwen2.1 可提速 2–3 倍）。对比上游 DGX Spark 实测 32 秒/张，仅供参考
+- 已知坑：编辑模式在 MPS 上偶发 VAE 编码异常，可用 ComfyUI 的 `--cpu-vae` 绕过（ComfyUI issue #16433，已有修复讨论）；内存紧张时建议单张生成、关闭其他大内存应用
+- 路线兼容：①②③ 脚本在 macOS 可直接运行（纯 Python 标准库、POSIX 兼容）；④ 需 `playwright install chromium`（macOS 版），`install/setup.md` 中的 AppArmor 提示不适用
+- ⚠️ 以上 Mac 数据来自社区报告，本版尚未在 Mac 上实测 Omni 出图速度。欢迎通过 issue 分享机型、内存、模型和耗时。
+
+## 四条路线
+
+| 需求 | 路线 | 命令 |
+| --- | --- | --- |
+| 新 NSFW/性感图（文字出图） | ① T2I + NSFW LoRA（必开） | `scripts/qwen_pose_test.py --mode t2i` |
+| 已有角色图换姿势（保脸/保服装） | ② Edit | `scripts/qwen_pose_test.py --mode edit` |
+| 已有 3D 人偶姿势渲染图，脚本换姿势（不开浏览器） | ③ 脚本姿势迁移（人偶参考 + VNCCS LoRA） | `scripts/run_pose_transfer.py --char <角色图> --pose-ref <人偶渲染图> --out <出图.png>` |
+| 指定 3D 姿势库里的精确姿势 | ④ VNCCS PoseStudio | `scripts/run_vnccs_ui.py --pose <name> [--prompt "<场景>"]` |
+
+路线③也可以直接使用本地工作台的截图。在工作台选中 `Boxing Stance`，点击「生成姿势参考图」后，在仓库根目录另开终端执行以下命令。
 
 ```bash
 python3 qpose.py generate transfer --char references/src_standing.png --pose-ref outputs/workbench/pose-Uncategorized-Boxing-Stance.png --out outputs/boxing.png
 ```
 
-- [3D 工作台](http://127.0.0.1:8787/studio/pose3d/)内置 55 个姿势。调整视角后点击「生成姿势参考图」，把 `studio/pose3d/state.json` 的 `poseImage` 路径传给 `--pose-ref`。
-- [选图台](http://127.0.0.1:8787/reference_library/web/)提供 12 个素材库，含 288 组、1,439 张姿势参考图。缩略图来自外部站点。正式执行 `--gallery-pose` 时会按需下载原图。
-- 两个页面只负责预览、选择和复制命令。运行 `python3 qpose.py capabilities --json` 查看所有入口。
+路线③的人偶参考图可由路线④的运行自动保存（输出目录里的 `doll_*.png`），或任何 3D 姿态渲染图。
+不要用带人物形象的照片/插画当姿势参考——模型会把参考人物拼进画面，或直接重画参考人物；请使用无身份特征的 3D 人偶渲染图（路线③/④）。
+找姿势参考图（288 组 / 1,439 张白模 + 深度图）用 `scripts/gallery_poses.py`；它们是素体线稿，走路线③时注意保留服装，见上节「在线姿势参考图库」。配服装 / 人像 / 场景 / 光影用 `scripts/reference_library.py`（12 库），见「12 库角色参考」。
 
-## 模型与许可
+姿势怎么选（大胆度阶梯 L0–L3、用户要求→姿势族映射表）：见 [原版配方](LOCAL-RECIPES.md) §4，或
+`scripts/run_vnccs_ui.py --list-poses` 列出全部 136 个姿势。
 
-使用已下载的模型、本地图片和内置姿势可以离线推理。选图台的远程缩略图、图库下载和目录更新需要联网。模型权重单独下载，许可见[模型卡](https://huggingface.co/chatrlabs/Qwen-Image-2.1-Uncensored-Omni-Quantized)。Omni 合并了额外的适配器，[上游案例与实测数据（含成人示例）](LOCAL.md)使用的是原始 2.1 权重。
+## 配方要点（摘要）
 
-代码沿用 [Apache-2.0](LICENSE)，保留原作者署名。第三方素材适用各自的授权，详见[姿势图库](pose_library/gallery_poses/README.md)、[参考库](reference_library/README.md)、[工作台](studio/README.md)和[上游致谢](LOCAL.md#致谢)。
+**本版默认参数**
+
+文生图和编辑使用 `er_sde` + `simple`，CFG 5，35 步。路线③姿势迁移使用 VNCCS LoRA、`euler` + `simple`，CFG 1，25 步。
+
+**原作者案例配方**
+
+- `er_sde` + `beta`，CFG 2.5，50 步，1152×1728 竖版
+- **原版 NSFW 案例全程启用 LoRA**（默认 `femaledVaginus v1.3b` @ 1.0）
+- 提示词必须按作者结构写满 7 要素、300–1500 字符、含 LoRA 触发词
+- 弱化配方（无 LoRA/短提示词/减步数）前必须告知用户代价，不许默默减弱
+
+[原版配方与验证记录](LOCAL-RECIPES.md) · [当前 Agent 使用说明](SKILL.md)
+
+## 目录结构
+
+```
+├── SKILL.md            # 当前 Agent 技能入口
+├── LOCAL-RECIPES.md    # 原作者配方与姿势选择规则
+├── CHANGELOG.md        # 版本变更记录
+├── install/setup.md    # 安装指南（模型/LoRA/节点/姿势库）
+├── install/SHA256SUMS  # 三个模型文件的 SHA-256 校验值
+├── scripts/            # doctor.py 自检、出图/自定义姿势脚本、浏览器 fallback、media_lock.py、validate_package.py
+├── workflows/          # qwen21_t2i.json / qwen21_edit.json / VNCCS_PoseStudio_QI2.1.json
+├── prompts/            # 3 篇作者原提示词 + 参数
+├── references/         # 效果展示图（L0/L1/L2 海边对照）+ 默认人物图
+├── downloads/samples/  # 作者原图 + 作者元数据 + 原始工作流 JSON
+├── pose_library/       # 55 个手工精选 VNCCS 姿势 + gallery_poses/（1,439 条在线姿势目录，按需下载参考图）
+├── qpose.py            # agent 优先的统一 CLI（--json 契约，封装 scripts/）
+├── bin/qpose           # CLI 包装器（无需 python3 前缀）
+├── reference_library/  # 12 库角色参考目录（PoseWear 集成，5,703 条；含 web/ 本地选图台；图片按需下载）
+└── studio/             # 本地工作台：pose3d/ 3D 姿势查看器（55 个 VNCCS 姿势）
+```
+
+## 说明
+
+- 本仓库原创代码与文档（`scripts/`、`workflows/`、`prompts/`、`SKILL.md`、README 等）采用 [Apache License 2.0](LICENSE)
+- Omni 权重由 [ChatR Labs](https://huggingface.co/chatrlabs/Qwen-Image-2.1-Uncensored-Omni-Quantized) 提供，使用前请查看模型仓库中的许可说明。
+- 第三方素材不在 Apache-2.0 覆盖范围内，权利归各自原作者：`downloads/samples/` 作者原图（Civitai 作者）、`pose_library/local_user_poses/` 社区姿势与预览（MIUProject / Totemistyk，其中 Ballet 仓库为 MIT）、`pose_library/gallery_poses/` 的图库元数据与按需下载图片（姿势图 © ギア @giaaibusi，中文整理 Anhao，仅限个人非商业参考）、`reference_library/` 的 12 库目录与按需下载图片（目录来自 PoseWear MIT；图片授权按库区分，见 `reference_library/README.md`）、模型与 LoRA（HF `Comfy-Org/Qwen-Image-2.1`、Civitai 2986844 / 2958918 / 2988215、RunningHubAI、MIUProject 等）
+- NSFW 示例图仅供配方演示；仓库为公开仓库，介意图片的先收藏后阅读
+
+## 致谢
+
+本仓库的姿势控制能力（路线③④）与 136 姿势库基于 [AHEKOT](https://github.com/AHEKOT/ComfyUI_VNCCS_Utils)（VNCCS_Utils）、[Totemistyk](https://huggingface.co/Totemistyk)、[MIUProject](https://huggingface.co/MIUProject) 的开源工作；在线姿势目录来自 [POSE & CHARACTER Atlas](https://ai-pose-gallery.anhao.app/)（原图 ギア [@giaaibusi](https://x.com/giaaibusi)，中文整理 [Anhao](https://x.com/anhao_ai)）；12 库目录来自 [PoseWear](https://github.com/atuizz/posewear)（MIT）；底模与 LoRA 来自 Qwen / Comfy-Org、RunningHubAI 及 Civitai 的 tawsLoRa、TheseAlpacas、posture-v3。感谢所有作者。
