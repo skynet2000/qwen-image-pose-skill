@@ -4,6 +4,13 @@ Notable changes to this package. Format follows [Keep a Changelog](https://keepa
 versions are git tags. The package ships as a skill, not a library, so versions mark
 documented, reproducible states of the scripts + docs rather than an API contract.
 
+## [2.1.0] — 2026-12-17
+
+- Restored local Qwen-Image 2.1 via ComfyUI for `generate`, `doctor`, the studio and the picker. Kept `local` and `doctor --local` for compatibility.
+- Selected ChatR Labs Omni INT8 ConvRot for all three workflows. Added pinned downloads and SHA-256 checksums.
+- Removed the hosted adapter, API credential requirements and cloud generation examples. The pose browser and generation commands work with local files. Optional online references still require network access.
+- Retained pose path, capture synchronization and private file fixes from v2.0.0.
+
 ## [2.0.0] — 2026-12-17
 
 First skynet2000 release, adapted from Arekejoker v1.4.0 (836b8a1).

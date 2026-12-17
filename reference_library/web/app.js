@@ -1,4 +1,4 @@
-// Updated for Qwen-Image 3.0 Pro.
+// Updated for Qwen-Image 2.1.
 'use strict';
 
 const POSE_BASE = 'https://ai-pose-gallery.anhao.app/';
@@ -281,7 +281,7 @@ function fetchCommand(item, angle) {
 
 function routeCommand(item, angle) {
   const safe = angle.id.replace(/[^A-Za-z0-9_.-]+/g, '_');
-  return `python3 qpose.py generate transfer --char references/src_standing.png \\\n  --gallery-pose ${angle.id} --out outputs/pose_${safe}.png --dry-run`;
+  return `python3 qpose.py generate transfer --char references/src_standing.png \\\n  --gallery-pose ${angle.id} --out outputs/pose_${safe}.png`;
 }
 
 function slotForItem(item) {
@@ -385,7 +385,7 @@ function renderModal() {
     '<button type="button" class="small" data-action="add-recipe">加入配方</button>',
   );
   if (item.collection === 'pose') {
-    buttons.push('<button type="button" class="small" data-action="copy-route">复制 3.0 Pro 迁移命令</button>');
+    buttons.push('<button type="button" class="small" data-action="copy-route">复制本地迁移命令</button>');
   }
   buttons.push(`<a class="small" href="${esc(angle.full || angle.thumb)}" target="_blank" rel="noreferrer">打开原图</a>`);
   actions.innerHTML = buttons.join('');
@@ -469,7 +469,7 @@ function buildRecipe() {
     const angle = entry.collection === 'pose' || entry.collection === 'depth' ? ` (${entry.angle})` : '';
     promptLines.push(`${labels[entry.collection] || entry.collection}: ${value}${angle}`);
   }
-  promptLines.push('', '# Qwen-Image 3.0 Pro 的 edit 支持 1–3 张图，transfer 用图1指定姿势，图2指定人物。');
+  promptLines.push('', '# 本地编辑用一张人物图。姿势迁移用图 1 指定姿势，图 2 指定人物。');
 
   const commands = ['# 下载参考图'];
   for (const entry of grouped) {

@@ -1,4 +1,4 @@
-// Updated for Qwen-Image 3.0 Pro and pose selection sync.
+// Updated for Qwen-Image 2.1 and pose selection sync.
 import { PoseViewerCore } from './pose_studio/core.js';
 
 const $ = (selector) => document.querySelector(selector);
@@ -313,7 +313,7 @@ function selectionText() {
     ? `${value.title || value.name || value.id} (${value.collection || 'ref'}/${value.id})`
     : '未选择';
   return [
-    '使用 Qwen-Image 3.0 Pro，先核对参考图及云端调用授权。',
+    '使用本机 ComfyUI 和 Qwen-Image 2.1，按工作台选择生成。',
     `姿势: ${pose}`,
     `姿势参考图: ${state.poseImage || '未生成'}`,
     `角色: ${ref(state.character)}`,

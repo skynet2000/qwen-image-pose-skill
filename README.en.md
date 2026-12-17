@@ -2,31 +2,29 @@
 
 [![Checks](https://github.com/skynet2000/qwen-image-pose-skill/actions/workflows/validate.yml/badge.svg)](https://github.com/skynet2000/qwen-image-pose-skill/actions/workflows/validate.yml) · [中文](README.md) · [Agent skill](SKILL.md) · [Changelog](CHANGELOG.md)
 
-Generate from text, edit one to three images, or transfer a pose using [Qwen-Image 3.0 Pro](https://help.aliyun.com/zh/model-studio/qwen-image-generation-and-editing-api-reference). This version adapts [Arekejoker's project](https://github.com/Arekejoker/qwen21-nsfw-pose-skill).
+Generate images, edit a photo or transfer a pose with **local ComfyUI and Qwen-Image 2.1**. This adaptation of [Arekejoker's project](https://github.com/Arekejoker/qwen21-nsfw-pose-skill) uses [ChatR Labs Omni INT8 ConvRot](https://huggingface.co/chatrlabs/Qwen-Image-2.1-Uncensored-Omni-Quantized). No hosted inference or API keys are required.
 
-**Upgrading from v1** — `generate` now sends prompts and input images to Alibaba Cloud Model Studio in Beijing. Charges and platform content limits apply. For ComfyUI 2.1, replace `generate` with `local` and use `doctor --local`. The original scripts, LoRAs, workflow graphs and historical results belong to the [local guide (adult examples)](LOCAL.en.md).
+## Local quick start
 
-## Offline quick start
-
-Run from the project root with Python 3.10+. Dry runs validate local files and parameters without uploading, downloading or creating output images.
+Install Python 3.10+ and ComfyUI. Follow the [download and checksum guide](install/setup.md) for the transformer, text encoder and VAE (17.28 GB total). Start ComfyUI on `http://127.0.0.1:8188` and run from the project root. Both `generate` and its v2.0 alias `local` use ComfyUI.
 
 ```bash
-python3 -m pip install Pillow
-python3 qpose.py generate t2i --prompt "Red boxing gloves by a gym window at dawn" --size 1536x1024 --out outputs/gym.png --dry-run
-python3 qpose.py generate edit --input references/src_standing.png --prompt "Change only the background to a sunny gym" --out outputs/edit.png --dry-run
-python3 qpose.py generate transfer --char references/src_standing.png --pose-ref "pose_library/local_user_poses/Uncategorized/Boxing Stance.webp" --out outputs/boxing.png --dry-run
+python3 qpose.py doctor
+python3 qpose.py generate t2i --name gym --prompt "Red boxing gloves by a gym window at dawn" --out outputs/gym.png
+python3 qpose.py generate edit --name edit --input references/src_standing.png --prompt "Change only the background to a sunny gym" --out outputs/edit.png
+python3 qpose.py serve --port 8787
 ```
-
-Set `DASHSCOPE_WORKSPACE_ID` and `DASHSCOPE_API_KEY` from the same Beijing workspace in your environment. Run `python3 qpose.py doctor --json` to check configuration offline. Remove `--dry-run` only when ready to upload and pay for one PNG. Existing output files are replaced on success.
 
 ## Pick references
 
 <img src="pose_library/local_user_poses/Uncategorized/Boxing Stance.webp" width="170" alt="Bundled Boxing Stance preview" />
 
-The preview above is a bundled reference. Pose transfer takes the pose from image 1 and preserves the person and outfit from image 2. A custom prompt replaces this instruction. Use `edit --input one.png two.png three.png` for three ordered references.
+Open the [3D studio](http://127.0.0.1:8787/studio/pose3d/) and capture the Boxing Stance shown above. Install the VNCCS pose LoRA and run the following command from a second terminal. For other poses use the `poseImage` path in `studio/pose3d/state.json`.
 
-Run `python3 qpose.py serve` to open the [3D studio](http://127.0.0.1:8787/studio/pose3d/) and [reference picker](http://127.0.0.1:8787/reference_library/web/). Capture one of 55 poses and pass the `poseImage` path in `studio/pose3d/state.json` to `--pose-ref`. Alternatively use `--gallery-pose upper80v2_P001_front`. Thumbnails load from third parties. Generation with a gallery ID downloads the reference on demand.
+```bash
+python3 qpose.py generate transfer --char references/src_standing.png --pose-ref outputs/workbench/pose-Uncategorized-Boxing-Stance.png --out outputs/boxing.png
+```
 
-Use `python3 qpose.py capabilities --json` for the full command list. See [installation](install/setup.md) for configuration, limits and tests.
+Local inputs and the 55 bundled poses work offline after installation. External thumbnails in the [picker](http://127.0.0.1:8787/reference_library/web/), gallery downloads and catalog updates need a network connection. The [upstream examples (adult content)](LOCAL.en.md) use the original 2.1 weights. Results can differ with Omni.
 
 Code is licensed under [Apache-2.0](LICENSE). Separate terms apply to [atlas images](pose_library/gallery_poses/README.md), [character references](reference_library/README.md) and [studio assets](studio/README.md). See [upstream credits](LOCAL.en.md#acknowledgements).

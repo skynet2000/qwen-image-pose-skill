@@ -34,7 +34,7 @@ COMFY_URL = os.environ.get("COMFYUI_URL", "http://127.0.0.1:8188").rstrip("/")
 HTTP_TIMEOUT = 6.0
 
 EXPECTED = {
-    "unet": "qwen_image_2.1_int8_convrot.safetensors",
+    "unet": "qwen-image-2.1-step90000-INT8-ConvRot-comfy.safetensors",
     "clip": "qwen3vl_8b_int8_convrot.safetensors",
     "vae": "qwen_image_2.1_vae_bf16.safetensors",
     "default_lora": "qwen2_1-femaledVaginus-nsfw-v1_3-fine_L22-31.safetensors",
@@ -160,7 +160,7 @@ def check_base_models(r: Report) -> None:
             r.ok(f"base {key}: {EXPECTED[key]}")
         else:
             r.warn(f"base {key} missing: {EXPECTED[key]}",
-                   f"download it into the ComfyUI model dirs (install/setup.md §2)")
+                   f"download it into the ComfyUI model dirs (install/setup.md §1)")
 
 
 def check_loras(r: Report) -> None:
@@ -172,13 +172,13 @@ def check_loras(r: Report) -> None:
     have = [n for n in KNOWN_LORAS if n in opts]
     default_ok = EXPECTED["default_lora"] in opts
     if default_ok:
-        r.ok(f"default LoRA present ({len(have)}/{len(KNOWN_LORAS)} known LoRAs installed)")
+        r.ok(f"upstream example LoRA present ({len(have)}/{len(KNOWN_LORAS)} known LoRAs installed)")
     elif have:
-        r.warn(f"default LoRA missing: {EXPECTED['default_lora']}",
-               f"route ① needs it; {len(have)} other known LoRA(s) found (install/setup.md §2)")
+        r.warn(f"optional example LoRA missing: {EXPECTED['default_lora']}",
+               f"only needed for the upstream example; {len(have)} other known LoRA(s) found (install/setup.md §2)")
     else:
         r.warn("no known NSFW/pose LoRAs found in models/loras",
-               "download at least the default LoRA (install/setup.md §2)")
+               "install the LoRA for the selected route (install/setup.md §2)")
 
 
 def check_vnccs_node(r: Report) -> bool:
@@ -191,7 +191,7 @@ def check_vnccs_node(r: Report) -> bool:
         r.ok("VNCCS_PoseStudio node available (route ④ usable)")
         return True
     r.warn("VNCCS_PoseStudio node not found — route ④ unavailable",
-           "install ComfyUI_VNCCS_Utils (install/setup.md §4) and restart ComfyUI")
+           "install ComfyUI_VNCCS_Utils (install/setup.md §3–4) and restart ComfyUI")
     return False
 
 
@@ -201,11 +201,11 @@ def check_pose_library(r: Report) -> None:
         poses = data.get("poses", [])
     except Exception as exc:  # noqa: BLE001
         r.warn(f"pose library endpoint not reachable ({exc.__class__.__name__})",
-               "route ④ needs VNCCS_Utils + at least one pose repository (install/setup.md §4)")
+               "route ④ needs VNCCS_Utils + at least one pose repository (install/setup.md §3–4)")
         return
     if not poses:
         r.warn("pose library is empty",
-               "add pose repositories (install/setup.md §4) — a full setup has 136 poses")
+               "add pose repositories (install/setup.md §3–4) — a full setup has 136 poses")
         return
     repos: dict[str, int] = {}
     for p in poses:

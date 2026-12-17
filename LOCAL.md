@@ -1,6 +1,6 @@
 # 本地兼容指南 · Qwen-Image 2.1
 
-> 本页保留上游的本地案例与实测数据，含成人素材。新版云端入口见 [README](README.md)。
+> 历史配方使用上游的原始 2.1 权重。当前工作流默认加载 ChatR Labs Omni，下面的样图、效果与速度只代表上游环境。 本页含成人示例。[返回首页](README.md)
 
 **Qwen-Image 2.1 本地 NSFW / 姿势出图完整配方** — 作者级提示词结构 + NSFW LoRA + 136 个 VNCCS 3D 骨骼姿势 + 288 组 / 1,439 张在线姿势参考 + 12 库角色参考（5,703 条目录）+ VNCCS 人偶精确姿势控制。
 
@@ -99,7 +99,7 @@ python3 scripts/reference_library.py fetch --collection scene --id E001 --varian
 
 ## 快速开始（作者案例跟跑）
 
-前置安装见 [install/local.md](install/local.md)。装好后先跑一次自检（只读，不改动任何东西）：
+前置安装见 [install/setup.md](install/setup.md)。装好后先跑一次自检（只读，不改动任何东西）：
 
 ```bash
 python3 scripts/doctor.py
@@ -132,7 +132,7 @@ python3 scripts/qwen_pose_test.py \
 - **8GB 显存**：建议用 GGUF 量化版（社区实测 12–16GB 显存可跑 Q4；8GB 靠 offload 会明显更慢）
 - 纯 CPU 不推荐（单张图耗时过长）
 - 硬盘预留 ~40GB；CPU 无特殊要求（现代 x86_64/ARM 均可）；Linux 最省事；Windows 可原生运行基础脚本（doctor / `--list-poses` / 媒体锁回退，社区贡献），完整流程仍建议 WSL2；Mac（Apple Silicon）见下方单独小节
-- 路线④额外需要一个可连接的桌面浏览器（Playwright/CDP，见 `install/local.md`）
+- 路线④额外需要一个可连接的桌面浏览器（Playwright/CDP，见 `install/setup.md`）
 
 本仓库案例图与实测数据来自统一内存设备（DGX Spark）：1024×1024、40 步约 32 秒/张，峰值增量约 7–10GB。
 
@@ -142,7 +142,7 @@ python3 scripts/qwen_pose_test.py \
 - **模型选择看统一内存**：≥32GB 直接用本仓库原版 int8 套件（ComfyUI + MPS）；16–32GB 建议改用 GGUF 量化版（搭配 ComfyUI-GGUF；社区实测 Q8 更快、Q4 更省内存）
 - **速度预期：分钟级/张**——社区报告：M5 Pro 48GB 跑 int8 约 144 秒/1024；M1 Max 64GB 约 7–10 分钟/张（加缓存优化节点如 Comfyui-Spectrum-Qwen2.1 可提速 2–3 倍）。对比本仓库 DGX Spark 实测 32 秒/张，仅供参考
 - 已知坑：编辑模式在 MPS 上偶发 VAE 编码异常，可用 ComfyUI 的 `--cpu-vae` 绕过（ComfyUI issue #16433，已有修复讨论）；内存紧张时建议单张生成、关闭其他大内存应用
-- 路线兼容：①②③ 脚本在 macOS 可直接运行（纯 Python 标准库、POSIX 兼容）；④ 需 `playwright install chromium`（macOS 版），`install/local.md` 中的 AppArmor 提示不适用
+- 路线兼容：①②③ 脚本在 macOS 可直接运行（纯 Python 标准库、POSIX 兼容）；④ 需 `playwright install chromium`（macOS 版），`install/setup.md` 中的 AppArmor 提示不适用
 - ⚠️ 以上 Mac 数据来自社区报告，维护者没有 Mac 硬件、未经实测；如果你在 Mac 上跑通或遇到问题，欢迎开 issue 反馈，我们会持续更新本说明
 
 ## 四条路线
@@ -175,7 +175,7 @@ python3 scripts/qwen_pose_test.py \
 ```
 ├── LOCAL-RECIPES.md            # agent 技能（完整规则）
 ├── CHANGELOG.md        # 版本变更记录
-├── install/local.md    # 安装指南（模型/LoRA/节点/姿势库）
+├── install/setup.md    # 安装指南（模型/LoRA/节点/姿势库）
 ├── scripts/            # doctor.py 自检、出图/自定义姿势脚本、浏览器 fallback、media_lock.py、validate_package.py
 ├── workflows/          # qwen21_t2i.json / qwen21_edit.json / VNCCS_PoseStudio_QI2.1.json
 ├── prompts/            # 3 篇作者原提示词 + 参数

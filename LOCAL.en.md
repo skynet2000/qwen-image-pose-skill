@@ -1,6 +1,7 @@
 # Local compatibility guide · Qwen-Image 2.1
 
-> Adapted from the upstream local examples and measurements. Contains adult material. See the [3.0 Pro guide](README.en.md) for cloud generation.
+> Historical reference only. These examples use the upstream 2.1 weights. Current workflows load ChatR Labs Omni and may produce different results.
+> Adapted from the upstream local examples and measurements. Contains adult material. See the [quick start](README.en.md) for local generation.
 
 **A complete local Qwen-Image 2.1 NSFW / pose pipeline** — author-grade prompt structure + NSFW LoRAs + a 136-pose VNCCS 3D library + 288 pose groups / 1,439 online references + 12 character-reference libraries (5,703 entries) + precise mannequin pose control with VNCCS.
 
@@ -98,7 +99,7 @@ python3 scripts/reference_library.py fetch --collection scene --id E001 --varian
 
 ## Quick start (follow the author's case)
 
-Install first: see [install/local.md](install/local.md). Once installed, run the self-check (read-only, changes nothing):
+Install first: see [install/setup.md](install/setup.md). Once installed, run the self-check (read-only, changes nothing):
 
 ```bash
 python3 scripts/doctor.py
@@ -130,7 +131,7 @@ The base kit is Qwen-Image 2.1 int8; model files total ~16GB (diffusion 6.8GB / 
 - **8GB VRAM**: use a GGUF quantized build (the community reports Q4 runs in 12–16GB VRAM; 8GB with offload is noticeably slower)
 - Pure CPU is not recommended (a single image takes far too long)
 - Reserve ~40GB of disk; no special CPU requirement (any modern x86_64/ARM will do); Linux is the least fuss; on Windows the base scripts (doctor / `--list-poses` / media-lock fallback) run natively (community contribution), while the full pipeline is still best on WSL2; macOS (Apple Silicon) has its own section below
-- Route ④ additionally needs a desktop browser you can attach to (Playwright/CDP, see `install/local.md`)
+- Route ④ additionally needs a desktop browser you can attach to (Playwright/CDP, see `install/setup.md`)
 
 The showcase images and measurements in this repo come from a unified-memory machine (DGX Spark): 1024×1024, 40 steps, about 32 seconds per image, ~7–10GB peak delta.
 
@@ -140,7 +141,7 @@ The showcase images and measurements in this repo come from a unified-memory mac
 - **Pick the model by unified memory**: ≥32GB, use this repo's original int8 kit directly (ComfyUI + MPS); 16–32GB, prefer a GGUF quantized build (with ComfyUI-GGUF; the community reports Q8 is faster and Q4 saves more memory)
 - **Speed expectation: minutes per image** — community reports: M5 Pro 48GB runs int8 at ~144s per 1024px; M1 Max 64GB at ~7–10 minutes per image (cache-optimizing nodes such as Comfyui-Spectrum-Qwen2.1 can speed this up 2–3×). Compare against this repo's measured 32s per image on DGX Spark, for reference only
 - Known issue: edit mode occasionally hits a VAE encoding error on MPS — work around it with ComfyUI's `--cpu-vae` (ComfyUI issue #16433, a fix is under discussion); when memory is tight, generate one image at a time and close other memory-hungry apps
-- Route compatibility: the ①②③ scripts run directly on macOS (pure Python standard library, POSIX-compatible); ④ needs `playwright install chromium` (the macOS build), and the AppArmor note in `install/local.md` does not apply
+- Route compatibility: the ①②③ scripts run directly on macOS (pure Python standard library, POSIX-compatible); ④ needs `playwright install chromium` (the macOS build), and the AppArmor note in `install/setup.md` does not apply
 - ⚠️ The Mac figures above come from community reports. The maintainers have no Mac hardware and have not measured them; if you get it running on a Mac, or hit problems, please open an issue and we will keep this section updated
 
 ## The four routes
@@ -173,7 +174,7 @@ Full rules and evidence: `LOCAL-RECIPES.md`.
 ```
 ├── LOCAL-RECIPES.md            # the agent skill (complete rules)
 ├── CHANGELOG.md        # release history
-├── install/local.md    # install guide (models / LoRAs / nodes / pose library)
+├── install/setup.md    # install guide (models / LoRAs / nodes / pose library)
 ├── scripts/            # doctor.py self-check, generation & custom-pose scripts, browser fallback, media_lock.py, validate_package.py
 ├── workflows/          # qwen21_t2i.json / qwen21_edit.json / VNCCS_PoseStudio_QI2.1.json
 ├── prompts/            # the 3 author prompts + their parameters

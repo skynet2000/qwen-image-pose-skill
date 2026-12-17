@@ -39,13 +39,13 @@ python3 scripts/gallery_poses.py sync
 `--angle` 接受中文视角或缩写：`front`=正面、`diag`=斜侧、`side`=侧面、`high`=俯视、`low`=仰视。
 `--dest` 可改缓存目录，`--base-url` 可换镜像站，`--dry-run` 只估算不下载。
 
-## 在 Qwen-Image 3.0 Pro 中使用
+## 在 Qwen-Image 2.1 中使用
 
 ```bash
-python3 qpose.py generate transfer --char references/src_standing.png --gallery-pose upper80v2_P001_front --out outputs/heart.png --dry-run
+python3 qpose.py generate transfer --char references/src_standing.png --gallery-pose upper80v2_P001_front --out outputs/heart.png
 ```
 
-离线检查只核对图库 ID 和本地人物图。去掉 `--dry-run` 后将按需下载姿势原图并发送两张图到百炼，可能计费。默认提示词让模型仅参考图 1 的姿势，保留图 2 的人物与服装。也可用[工作台](../../studio/README.md)截图替换图库原图。
+首次使用 `--gallery-pose` 时会联网下载并缓存姿势原图，推理由本机 ComfyUI 完成。完全离线时请用 `--pose-ref` 指定本地[工作台](../../studio/README.md)截图。
 
 ## 其他 10 个参考库
 

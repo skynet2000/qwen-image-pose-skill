@@ -77,18 +77,18 @@
         "Node name for S&R": "UNETLoader",
         "models": [
           {
-            "name": "qwen_image_2.1_int8_convrot.safetensors",
-            "url": "https://huggingface.co/Comfy-Org/Qwen-Image-2.1/resolve/main/diffusion_models/qwen_image_2.1_int8_convrot.safetensors",
+            "name": "qwen-image-2.1-step90000-INT8-ConvRot-comfy.safetensors",
+            "url": "https://huggingface.co/chatrlabs/Qwen-Image-2.1-Uncensored-Omni-Quantized/resolve/79d823a994650dd1d9ba3222f2950a4cc088570a/qwen-image-2.1-step90000-INT8-ConvRot-comfy.safetensors",
             "directory": "diffusion_models"
           }
         ]
       },
       "widgets_values": [
-        "qwen_image_2.1_int8_convrot.safetensors",
+        "qwen-image-2.1-step90000-INT8-ConvRot-comfy.safetensors",
         "default"
       ],
       "widgets_values_named": {
-        "unet_name": "qwen_image_2.1_int8_convrot.safetensors",
+        "unet_name": "qwen-image-2.1-step90000-INT8-ConvRot-comfy.safetensors",
         "weight_dtype": "default"
       }
     },

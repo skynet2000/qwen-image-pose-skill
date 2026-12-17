@@ -1,4 +1,5 @@
-> Adapted from the upstream Qwen-Image 2.1 guide. Local ComfyUI workflows only. See [SKILL.md](SKILL.md) for 3.0 Pro.
+> Historical reference only. These examples use the upstream 2.1 weights. Current workflows load ChatR Labs Omni and may produce different results.
+> Adapted from the upstream Qwen-Image 2.1 guide. Local ComfyUI workflows only. See [SKILL.md](SKILL.md) for the current local setup.
 
 # Qwen-Image 2.1 NSFW / Pose Pipeline
 
@@ -16,7 +17,7 @@ downloaded there on demand and are not committed. The 12-collection catalogs
 live in `reference_library/catalog/`, with downloads under
 `reference_library/cache/` (git-ignored).
 ComfyUI-side locations (models, LoRAs, pose library) are configurable via env
-vars — see `install/local.md` and §2. The default host for ComfyUI is
+vars — see `install/setup.md` and §2. The default host for ComfyUI is
 `http://127.0.0.1:8188` (override with `COMFYUI_URL`).
 
 This file is self-contained: setup, recipe, pose selection, and a first-run
@@ -35,7 +36,7 @@ need a script-level flag that `qpose` does not expose. Start with
 
 ```bash
 python3 qpose.py capabilities --json       # command manifest for agents
-python3 qpose.py doctor --local --json             # environment self-check
+python3 qpose.py doctor --json             # environment self-check
 
 python3 qpose.py pose list --query crawl   # 55 bundled VNCCS 3D poses
 python3 qpose.py pose show Crawling --json
@@ -50,9 +51,9 @@ python3 qpose.py ref fetch --collection scene --id E001 --variant thumb --json
 
 python3 qpose.py card --viewer-base https://viewer.example.ts.net --json   # remote side panel
 python3 qpose.py card --json   # local viewer: http://127.0.0.1:8787
-python3 qpose.py local t2i --name test --prompt "..." --out outputs/test.png --refine --json
-python3 qpose.py local t2i --name test --prompt "..." --out outputs/test.png --json
-python3 qpose.py local transfer --char references/src_standing.png \
+python3 qpose.py generate t2i --name test --prompt "..." --out outputs/test.png --refine --json
+python3 qpose.py generate t2i --name test --prompt "..." --out outputs/test.png --json
+python3 qpose.py generate transfer --char references/src_standing.png \
   --gallery-pose full_sexy_P001_front --out outputs/pose.png --json
 ```
 
@@ -83,7 +84,7 @@ When the user says “用这个生成 / 换这身衣服”, read the state first
 3. `character` → `qpose ref fetch --collection <collection> --id <id> --variant original --json`
    to get a local path, then use `--char <path>`.
 4. `outfit.prompt` / `scene.prompt` → append to `--prompt`; `seed` → `--seed`.
-5. Run `qpose local transfer --char ... (--pose-ref ... | --gallery-pose ...) --out outputs/workbench/result-<ts>.png --json`.
+5. Run `qpose generate transfer --char ... (--pose-ref ... | --gallery-pose ...) --out outputs/workbench/result-<ts>.png --json`.
 6. POST `{"result": "outputs/workbench/result-<ts>.png"}` to `/api/state` so the
    workbench inspector shows the result.
 
@@ -143,9 +144,9 @@ Outputs land under `./outputs/` (the scripts create directories as needed).
 | `pose_library/local_user_poses/Uncategorized/` | 55 curated extra pose JSONs + previews — copy into ComfyUI's `PoseLibrary/local_user_poses/Uncategorized/` after installing the node |
 | `pose_library/gallery_poses/` | `catalog.json`: 1,439 entries / 288 multi-angle groups from the online atlas; fetched white-model renders and depth maps land here (git-ignored, not shipped) |
 | `reference_library/` | 10 PoseWear catalogs (costume, anime, portrait, dynasty, expression, hair, scene, light, prop, furniture) + `cache/` for on-demand downloads; pose/depth reuse the gallery above |
-| `install/local.md` | full install guide (models, LoRAs, node, pose repos, commands) |
+| `install/setup.md` | full install guide (models, LoRAs, node, pose repos, commands) |
 
-### 2.2 ComfyUI-side dependencies (see `install/local.md` for exact commands)
+### 2.2 ComfyUI-side dependencies (see `install/setup.md` for exact commands)
 
 - **Base models (3 files)** from HF `Comfy-Org/Qwen-Image-2.1`:
   `diffusion_models/qwen_image_2.1_int8_convrot.safetensors`,

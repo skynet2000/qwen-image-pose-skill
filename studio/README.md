@@ -30,8 +30,8 @@ python3 qpose.py serve --port 8787
 - 姿势 JSON 用 50 根骨骼的欧拉角描述，`viewer.setPose()` 直接应用
 - 首次加载约 37 MB 网格资产，之后浏览器缓存
 
-## 在 Qwen-Image 3.0 Pro 中使用截图
+## 在 Qwen-Image 2.1 中使用截图
 
 点击「生成姿势参考图」保存当前视角。打开 `studio/pose3d/state.json`，把 `poseImage` 的值传给 `python3 qpose.py generate transfer` 的 `--pose-ref`，人物图用 `--char`。切换姿势会清空旧截图的关联。点击「复制给 agent」可复制选择信息。
 
-工作台只保存本地状态。请先用 `--dry-run` 校验，再按[安装说明](../install/setup.md)配置云端调用。
+工作台只保存本地状态。请按[安装说明](../install/setup.md)配置本机 ComfyUI 和 VNCCS 姿势 LoRA。

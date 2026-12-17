@@ -2,7 +2,6 @@
 import base64
 import io
 import json
-import os
 import tempfile
 import threading
 import unittest
@@ -11,14 +10,7 @@ from pathlib import Path
 from unittest.mock import patch
 from urllib.error import HTTPError
 
-from PIL import Image
 import qpose
-
-
-def png(color):
-    buf = io.BytesIO()
-    Image.new("RGB", (32, 32), color).save(buf, "PNG")
-    return buf.getvalue()
 
 
 class PoseTests(unittest.TestCase):
@@ -58,7 +50,7 @@ class PoseTests(unittest.TestCase):
                 qpose._merge_workbench_state({"pose": {"id": name, "source": "bundled"}})
             select("a")
             capture = {"poseId": "a", "dataUrl": "data:image/png;base64," +
-                       base64.b64encode(png("red")).decode()}
+                       base64.b64encode((qpose.ROOT / "references/src_standing.png").read_bytes()).decode()}
             self.assertTrue(qpose._save_pose_image(capture)["poseImage"])
             select("b")
             with self.assertRaises(ValueError):
@@ -66,94 +58,32 @@ class PoseTests(unittest.TestCase):
             self.assertIsNone(qpose._load_workbench_state()["poseImage"])
 
 
-class CloudTests(unittest.TestCase):
-    def setUp(self):
-        tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(tmp.cleanup)
-        self.out = Path(tmp.name) / "sub" / "image.png"
-        self.pose = Path(tmp.name) / "pose.png"
-        self.char = Path(tmp.name) / "char.png"
-        self.pose.write_bytes(png("red"))
-        self.char.write_bytes(png("blue"))
-        env = patch.dict(os.environ, {"DASHSCOPE_API_KEY": "test-secret",
-                                     "DASHSCOPE_WORKSPACE_ID": "ws-test"}, clear=True)
-        env.start()
-        self.addCleanup(env.stop)
-        mock = patch("scripts.qwen_image.urlopen")
-        self.http = mock.start()
-        self.addCleanup(mock.stop)
-        self.reply(png("green"))
+class LocalTests(unittest.TestCase):
+    def test_default_routes(self):
+        cases = [
+            ("t2i", ["--name", "sample", "--prompt", "tree"], "qwen_pose_test.py"),
+            ("edit", ["--name", "test", "--prompt", "tree", "--input", "a.png"], "qwen_pose_test.py"),
+            ("transfer", ["--char", "a.png", "--pose-ref", "b.png"], "run_pose_transfer.py"),
+        ]
+        for route, flags, script in cases:
+            with self.subTest(route=route), patch("qpose.delegate", return_value=0) as delegate:
+                self.assertEqual(qpose.main(["generate", route, *flags, "--out", "result.png", "--json"]), 0)
+                command, target, argv, as_json = delegate.call_args.args
+                self.assertEqual((command, target), ("generate." + route, script))
+                self.assertTrue(as_json)
+                self.assertIn("--lora" if route == "transfer" else "--mode", argv)
 
-    def reply(self, raw):
-        data = {"data": [{"b64_json": base64.b64encode(raw).decode()}]}
-        self.http.return_value = io.BytesIO(json.dumps(data).encode())
+    def test_workflow_weights(self):
+        files = (qpose.ROOT / "install/SHA256SUMS").read_text().splitlines()
+        names = [Path(line.split()[1]).name for line in files]
+        self.assertEqual(names[0], qpose.CAPABILITIES["model"])
+        for path in (qpose.ROOT / "workflows").glob("*.json"):
+            with self.subTest(path=path):
+                content = path.read_text()
+                for name in names:
+                    self.assertIn(name, content)
 
-    def run_cli(self, route, *args, ok=True):
-        with redirect_stdout(io.StringIO()) as buf:
-            rc = qpose.main(["generate", route, *map(str, args), "--out", str(self.out), "--json"])
-        self.assertNotIn("test-secret", buf.getvalue())
-        result = json.loads(buf.getvalue())
-        self.assertEqual(result["command"], "generate." + route)
-        self.assertEqual(result["ok"], ok, result)
-        self.assertEqual(rc, 0 if ok else 1)
-        return result
-
-    def test_text(self):
-        self.run_cli("t2i", "--prompt", "paper crane", "--seed", 0,
-                     "--size", "1024x1536", "--negative", "blur")
-        req = self.http.call_args.args[0]
-        self.assertEqual(req.full_url, "https://ws-test.cn-beijing.maas.aliyuncs.com/compatible-mode/v1/images/generations")
-        self.assertEqual(req.get_header("Authorization"), "Bearer test-secret")
-        self.assertEqual(json.loads(req.data), dict(model="qwen-image-3.0-pro", prompt="paper crane",
-                         seed=0, size="1024x1536", negative_prompt="blur", response_format="b64_json", n=1))
-        self.assertEqual(self.out.read_bytes(), png("green"))
-
-    def test_edit(self):
-        self.run_cli("edit", "--input", self.char, self.pose, self.char, "--prompt", "edit")
-        self.assertEqual(len(json.loads(self.http.call_args.args[0].data)["image"]), 3)
-
-    def test_transfer(self):
-        with patch("scripts.gallery_poses.resolve_pose", return_value=self.pose):
-            self.run_cli("transfer", "--gallery-pose", "upper80v2_P001_front", "--char", self.char)
-        body = json.loads(self.http.call_args.args[0].data)
-        self.assertEqual([base64.b64decode(s.split(",")[1]) for s in body["image"]],
-                         [self.pose.read_bytes(), self.char.read_bytes()])
-        self.assertIn("图2", body["prompt"])
-
-    def test_dry_run(self):
-        os.environ.clear()
-        with patch("scripts.gallery_poses.resolve_pose") as resolve:
-            self.run_cli("transfer", "--gallery-pose", "upper80v2_P001_front",
-                         "--char", self.char, "--dry-run")
-            resolve.assert_not_called()
-        self.http.assert_not_called()
-        self.assertFalse(self.out.exists())
-
-    def test_invalid(self):
-        for args in (["--seed", -1], ["--seed", 2147483648], ["--size", "1x1"],
-                     ["--size", "1024*1024"], ["--size", "5000x100"]):
-            self.run_cli("t2i", "--prompt", "test", *args, ok=False)
-        self.run_cli("edit", "--input", *([self.char] * 4), "--prompt", "edit", ok=False)
-        self.run_cli("transfer", "--char", self.char, "--pose-ref", self.out, ok=False)
-        os.environ.clear()
-        self.run_cli("t2i", "--prompt", "test", ok=False)
-        self.http.assert_not_called()
-
-    def test_local_does_not_use_cloud(self):
+    def test_local_doctor(self):
         with patch("qpose.delegate", return_value=0) as delegate:
-            self.assertEqual(qpose.main(["local", "t2i", "--name", "demo", "--prompt", "tree",
-                                        "--out", str(self.out)]), 0)
-            self.assertEqual(delegate.call_args.args[:2], ("local.t2i", "qwen_pose_test.py"))
-        self.http.assert_not_called()
-
-    def test_provider_error(self):
-        self.http.side_effect = HTTPError("url", 401, "test-secret", {}, io.BytesIO(b"test-secret"))
-        self.run_cli("t2i", "--prompt", "test", ok=False)
-        self.assertFalse(self.out.exists())
-
-    def test_bad_output(self):
-        self.out.parent.mkdir()
-        self.out.write_bytes(b"previous")
-        self.reply(b"not a png")
-        self.run_cli("t2i", "--prompt", "test", ok=False)
-        self.assertEqual(self.out.read_bytes(), b"previous")
+            self.assertEqual(qpose.main(["doctor", "--json"]), 0)
+            self.assertEqual(delegate.call_args.args[:2], ("doctor", "doctor.py"))

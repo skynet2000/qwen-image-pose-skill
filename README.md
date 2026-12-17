@@ -2,35 +2,37 @@
 
 [![项目检查](https://github.com/skynet2000/qwen-image-pose-skill/actions/workflows/validate.yml/badge.svg)](https://github.com/skynet2000/qwen-image-pose-skill/actions/workflows/validate.yml) · [English](README.en.md) · [安装](install/setup.md) · [Agent 技能](SKILL.md) · [更新记录](CHANGELOG.md)
 
-用 **Qwen-Image 3.0 Pro** 生成图片、编辑最多三张参考图，或把指定姿势迁移到人物照片。可用命令行直接操作，也可以先在本地工作台选择姿势、人物、服装和场景。
+在本机 **ComfyUI + Qwen-Image 2.1** 上文生图、编辑图片或迁移姿势。默认使用你安装在本地的 [ChatR Labs Omni INT8 ConvRot](https://huggingface.co/chatrlabs/Qwen-Image-2.1-Uncensored-Omni-Quantized)。无需 API Key，生成失败时不会切换到云端。
 
-> 本版改编自 [Arekejoker 的 2.1 项目](https://github.com/Arekejoker/qwen21-nsfw-pose-skill)。从 v1 升级时请注意，`generate` 现在走阿里云百炼北京地域，会上传提示词和输入图片，可能产生费用。**原有 ComfyUI 命令请把 `generate` 改成 `local`**，自检改用 `doctor --local`。本地模式保留原脚本、LoRA 和工作流，详见[本地指南（含成人示例）](LOCAL.md)。
+本项目改编自 [Arekejoker 的姿势工具](https://github.com/Arekejoker/qwen21-nsfw-pose-skill)。从 v2.0.0 升级后，`generate` 和 `doctor` 都使用本机 ComfyUI，旧命令 `local` 和 `doctor --local` 仍可用。
 
-## 先离线试跑
+## 本地运行
 
-在仓库根目录使用 Python 3.10+。以下命令只校验参数、输入文件及图库 ID，不上传、不下载、不生成文件。
+1. 安装 Python 3.10+ 和 ComfyUI。按[安装指南](install/setup.md)下载扩散模型、文本编码器和 VAE，共约 17.28 GB。姿势迁移还需要 VNCCS 姿势 LoRA。
+2. 启动 ComfyUI，默认地址为 `http://127.0.0.1:8188`。在仓库根目录运行自检，确认三个文件都能被识别。
+3. 执行需要的命令。图片和运行参数会保存到 `outputs/`。
 
 ```bash
-python3 -m pip install Pillow
-python3 qpose.py generate t2i --prompt "清晨的拳击馆，窗边一双红色拳套，柔和侧光" --size 1536x1024 --out outputs/gym.png --dry-run
-python3 qpose.py generate edit --input references/src_standing.png --prompt "把背景换成明亮的训练室，保留人物和衣着" --out outputs/edit.png --dry-run
-python3 qpose.py generate transfer --char references/src_standing.png --pose-ref "pose_library/local_user_poses/Uncategorized/Boxing Stance.webp" --out outputs/boxing.png --dry-run
+python3 qpose.py doctor
+python3 qpose.py generate t2i --name gym --prompt "清晨的拳击馆，窗边一双红色拳套，柔和侧光" --out outputs/gym.png
+python3 qpose.py generate edit --name edit --input references/src_standing.png --prompt "把背景换成明亮的训练室，保留人物和衣着" --out outputs/edit.png
 ```
-
-按[安装指南](install/setup.md)设置 `DASHSCOPE_WORKSPACE_ID` 与 `DASHSCOPE_API_KEY`。运行 `python3 qpose.py doctor --json` 检查配置。确认有权上传图片并接受费用后，去掉 `--dry-run` 执行。输出为一张 PNG。
 
 ## 用参考图控制姿势
 
 <img src="pose_library/local_user_poses/Uncategorized/Boxing Stance.webp" width="170" alt="内置拳击姿势预览" />
 
-上图是自带的拳击姿势预览。`transfer` 会把姿势放在图 1，人物放在图 2，默认保留图 2 的脸、发型、衣着和背景。自定义 `--prompt` 会替换整段指令，请明确每张图的用途。需要第三张服装或场景参考时，用 `edit --input 人物.png 服装.png 场景.png` 并按该顺序写提示词。
+上图为内置的拳击姿势预览。启动工作台，选择 Boxing Stance，调整视角，点击「生成姿势参考图」。
 
 ```bash
 python3 qpose.py pose show "Boxing Stance" --json
-python3 qpose.py gallery list --query 比心 --limit 5
-python3 qpose.py generate transfer --char references/src_standing.png --gallery-pose upper80v2_P001_front --out outputs/heart.png --dry-run
-python3 qpose.py ref collections
 python3 qpose.py serve --port 8787
+```
+
+在另一个终端进入仓库根目录。下面的命令将姿势截图作为图 1，人物作为图 2。换姿势时，请使用 `studio/pose3d/state.json` 中 `poseImage` 的实际路径。
+
+```bash
+python3 qpose.py generate transfer --char references/src_standing.png --pose-ref outputs/workbench/pose-Uncategorized-Boxing-Stance.png --out outputs/boxing.png
 ```
 
 - [3D 工作台](http://127.0.0.1:8787/studio/pose3d/)内置 55 个姿势。调整视角后点击「生成姿势参考图」，把 `studio/pose3d/state.json` 的 `poseImage` 路径传给 `--pose-ref`。
@@ -39,6 +41,6 @@ python3 qpose.py serve --port 8787
 
 ## 模型与许可
 
-[百炼 API](https://help.aliyun.com/zh/model-studio/qwen-image-generation-and-editing-api-reference) 使用 `qwen-image-3.0-pro`。本地 2.1 的采样器、LoRA、工作流 JSON 和历史样图仅适用于本地模式。云端模型遵循平台的内容限制。
+使用已下载的模型、本地图片和内置姿势可以离线推理。选图台的远程缩略图、图库下载和目录更新需要联网。模型权重单独下载，许可见[模型卡](https://huggingface.co/chatrlabs/Qwen-Image-2.1-Uncensored-Omni-Quantized)。Omni 合并了额外的适配器，[上游案例与实测数据（含成人示例）](LOCAL.md)使用的是原始 2.1 权重。
 
 代码沿用 [Apache-2.0](LICENSE)，保留原作者署名。第三方素材适用各自的授权，详见[姿势图库](pose_library/gallery_poses/README.md)、[参考库](reference_library/README.md)、[工作台](studio/README.md)和[上游致谢](LOCAL.md#致谢)。

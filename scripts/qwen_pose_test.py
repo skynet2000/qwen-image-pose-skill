@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""pose-lab: Qwen-Image 2.1 LoRA test harness (T2I + edit).
+"""Qwen-Image 2.1 local harness adapted for ChatR Labs Omni (T2I + edit).
 
 Runs against the production ComfyUI service on 127.0.0.1:8188 and takes the
 shared media lock (image-gen shared mode) so it never fights openclaw tasks.
@@ -276,17 +276,17 @@ def _parse() -> argparse.Namespace:
     p.add_argument("--mode", choices=["t2i", "edit"], required=True)
     p.add_argument("--name", required=True, help="run name (used for ComfyUI subfolder + output)")
     p.add_argument("--prompt", required=True)
-    p.add_argument("--negative", default="")
+    p.add_argument("--negative", default=" ")
     p.add_argument("--input", help="source image (edit mode)")
     p.add_argument("--out", required=True)
     p.add_argument("--seed", type=int, default=424242)
-    p.add_argument("--steps", type=int, default=40)
-    p.add_argument("--cfg", type=float, default=1.0)
-    p.add_argument("--sampler", default="euler")
+    p.add_argument("--steps", type=int, default=35)
+    p.add_argument("--cfg", type=float, default=5.0)
+    p.add_argument("--sampler", default="er_sde")
     p.add_argument("--scheduler", default="simple")
     p.add_argument("--denoise", type=float, default=1.0)
-    p.add_argument("--width", type=int, default=1344)
-    p.add_argument("--height", type=int, default=768)
+    p.add_argument("--width", type=int, default=1024)
+    p.add_argument("--height", type=int, default=1024)
     p.add_argument("--resolution", type=int, default=1024)
     p.add_argument("--lora")
     p.add_argument("--lora-strength", type=float, default=0.8)

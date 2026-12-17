@@ -2,7 +2,7 @@
   "1": {
     "class_type": "UNETLoader",
     "inputs": {
-      "unet_name": "qwen_image_2.1_int8_convrot.safetensors",
+      "unet_name": "qwen-image-2.1-step90000-INT8-ConvRot-comfy.safetensors",
       "weight_dtype": "default"
     }
   },
@@ -36,7 +36,7 @@
     "inputs": {
       "clip": ["2", 0],
       "prompt": "Describe the edit you want to make to this image",
-      "negative_prompt": "",
+      "negative_prompt": " ",
       "resolution": 1024,
       "images.image_1": ["4", 0],
       "vae": ["3", 0]
@@ -53,9 +53,9 @@
       "negative": ["5", 1],
       "latent_image": ["5", 2],
       "seed": 20260921,
-      "steps": 40,
-      "cfg": 1.0,
-      "sampler_name": "euler",
+      "steps": 35,
+      "cfg": 5.0,
+      "sampler_name": "er_sde",
       "scheduler": "simple",
       "denoise": 1.0
     }
